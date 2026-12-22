@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MO7A Translator</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:transparent;overflow:hidden;font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif}
+.glass{background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.07) 45%,rgba(140,255,190,.10));-webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);border:1px solid rgba(255,255,255,.38);box-shadow:0 18px 50px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.12)}
+#code{position:fixed;top:4vh;right:4vw;padding:1.4vh 2.2vw;border-radius:999px;color:#fff;font-size:3.4vh;font-weight:800;letter-spacing:.35em;direction:ltr;transition:opacity .4s}
+#code.hide{opacity:0}
+#wrap{position:fixed;left:0;right:0;bottom:6vh;display:flex;justify-content:center;padding:0 6vw;pointer-events:none;opacity:0;transform:translateY(1.5vh);transition:opacity .25s,transform .25s}
+#wrap.show{opacity:1;transform:none}
+#ar{direction:rtl;text-align:center;font-size:5.2vh;font-weight:700;line-height:1.4;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.55);border-radius:2.6vh;padding:1.6vh 3.5vw;max-width:92vw}
+</style>
+</head>
+<body>
+<div id="code" class="glass">------</div>
+<div id="wrap"><div id="ar" class="glass"></div></div>
+<script>
+(function(){
+"use strict";
+var codeEl=document.getElementById("code"),wrap=document.getElementById("wrap"),arEl=document.getElementById("ar");
+var alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",sessionCode="";
+for(var i=0;i<6;i++)sessionCode+=alphabet[Math.floor(Math.random()*alphabet.length)];
+codeEl.textContent=sessionCode;
+var hideTimer=null,lastText="",retryMs=1500;
+function show(ar,dur){
+ if(!ar||ar===lastText)return;lastText=ar;arEl.textContent=ar;
+ wrap.classList.add("show");if(hideTimer)clearTimeout(hideTimer);
+ hideTimer=setTimeout(function(){wrap.classList.remove("show");lastText="";},dur>0?dur:4500);
+}
+function handle(raw){
+ var msg;try{msg=JSON.parse(raw);}catch(e){show(String(raw),4500);return;}
+ if(msg.type==="hide"){wrap.classList.remove("show");lastText="";return;}
+ if(msg.type==="settings"){
+  if(msg.fontSize)arEl.style.fontSize=msg.fontSize+"vh";
+  if(msg.color)arEl.style.color=msg.color;
+  if(msg.bottom)wrap.style.bottom=msg.bottom+"vh";
+  return;
+ }
+ show(msg.ar||msg.text||"",msg.duration);
+}
+function connect(url){
+ var socket;
+ try{socket=new WebSocket(url);}catch(e){return;}
+ socket.onopen=function(){
+  retryMs=1500;codeEl.classList.add("hide");
+  socket.send(JSON.stringify({type:"hello",role:"tv",session:sessionCode}));
+  show("مرحباً بك في MO7A Translator — الترجمة تعمل بنجاح",3500);
+ };
+ socket.onmessage=function(ev){handle(ev.data);};
+ socket.onclose=function(){
+  codeEl.classList.remove("hide");
+  setTimeout(function(){connect(url);},retryMs);
+  retryMs=Math.min(retryMs*2,15000);
+ };
+ socket.onerror=function(){try{socket.close();}catch(e){}};
+}
+var ws=new URLSearchParams(location.search).get("ws");
+if(ws)connect(ws);
+})();
+</script>
+</body>
+</html>
